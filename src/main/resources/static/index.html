@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kawaii Vending | 可愛い自販機</title>
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #ffdde1;
+            --machine-color: #ee5253;
+            --machine-accent: #ff9ff3;
+            --text-color: #5f27cd;
+        }
+
+        body {
+            font-family: 'Varela Round', sans-serif;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            color: var(--text-color);
+        }
+
+        .machine-container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(255, 105, 180, 0.3);
+            width: 450px;
+            border: 8px solid white;
+            position: relative;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: #fff0f6;
+            padding: 15px;
+            border-radius: 20px;
+            border: 2px dashed var(--machine-accent);
+        }
+
+        .balance-badge {
+            background-color: var(--machine-accent);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .window {
+            background: #c7ecee;
+            border-radius: 25px;
+            padding: 15px;
+            height: 350px; /* Made taller since controls are gone */
+            overflow-y: auto;
+            border: 4px solid #fff;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .window::-webkit-scrollbar { width: 8px; }
+        .window::-webkit-scrollbar-thumb { background: #ff9ff3; border-radius: 10px; }
+
+        .product-card {
+            background: white;
+            border-radius: 15px;
+            padding: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+            border-bottom: 4px solid #eee;
+        }
+
+        .product-card:hover {
+            transform: scale(1.05) rotate(1deg);
+            border-bottom: 4px solid var(--machine-accent);
+        }
+
+        .btn-buy {
+            background: linear-gradient(to bottom, #74b9ff, #0984e3);
+            border: none;
+            color: white;
+            padding: 8px 0;
+            width: 100%;
+            border-radius: 10px;
+            margin-top: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #0984e3;
+        }
+
+        .btn-buy:active { transform: translateY(4px); box-shadow: none; }
+        .btn-buy:disabled { background: #dfe6e9; box-shadow: none; cursor: not-allowed; }
+
+        .btn-topup {
+            background: #fab1a0;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 15px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .modal {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 30px; text-align: center;
+            animation: popIn 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="machine-container">
+    <!-- Header -->
+    <div class="header">
+        <div>
+            <div style="font-size: 12px; color: #aaa;">PLAYER</div>
+            <div id="username">Guest</div>
+        </div>
+        <div class="balance-badge">
+            <span id="balance">0.00</span> G
+        </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="window" id="productList">
+        <p style="text-align:center; width:100%; padding-top:100px;">Loading Snacks...</p>
+    </div>
+
+    <!-- Go to Top Up -->
+    <button class="btn-topup" onclick="window.location.href='topup.html'">
+        + Add Coins / Switch User
+    </button>
+</div>
+
+<!-- Error Modal -->
+<div class="modal" id="errorModal">
+    <div class="modal-content">
+        <h2 style="color: #ff6b6b; margin:0;">(＞﹏＜)</h2>
+        <p>Insufficient Funds!</p>
+        <button class="btn-buy" onclick="document.getElementById('errorModal').style.display='none'" style="background:#ff6b6b; box-shadow:0 4px 0 #e65555;">Okay</button>
+    </div>
+</div>
+
+<script>
+    // 1. CHECK LOGIN ON LOAD
+    const currentUserId = localStorage.getItem('vending_user_id');
+    const currentUserName = localStorage.getItem('vending_username');
+    let currentBalance = localStorage.getItem('vending_balance');
+
+    if (!currentUserId) {
+        // If nobody is logged in, force them to the arcade screen
+        window.location.href = "topup.html";
+    } else {
+        document.getElementById('username').innerText = currentUserName;
+        document.getElementById('balance').innerText = parseFloat(currentBalance).toFixed(2);
+    }
+
+    // 2. LOAD PRODUCTS
+    async function loadProducts() {
+        try {
+            // Auto-create snacks if empty (Quick fix for H2 wiping data)
+            const check = await fetch('/api/products');
+            const data = await check.json();
+            
+            if(data.length === 0) {
+                // Seeding data for demo purposes
+                await fetch('/api/products', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:"Pocky", cost:2.50, amountAvailable:10})});
+                await fetch('/api/products', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:"Ramune", cost:3.00, amountAvailable:5})});
+                await fetch('/api/products', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:"Mochi", cost:1.50, amountAvailable:8})});
+                return loadProducts(); // Reload page logic
+            }
+
+            const container = document.getElementById('productList');
+            container.innerHTML = '';
+            
+            data.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'product-card';
+                div.innerHTML = `
+                    <div style="font-weight:bold; color:#ff6b81;">${p.name}</div>
+                    <div style="font-size:12px; color:#aaa;">$${p.cost.toFixed(2)}</div>
+                    <div style="font-size:10px; background:#dfe4ea; border-radius:10px; margin:5px;">Stock: ${p.amountAvailable}</div>
+                    <button class="btn-buy" onclick="buyItem(${p.id}, ${p.cost})" ${p.amountAvailable < 1 ? 'disabled' : ''}>
+                        ${p.amountAvailable < 1 ? 'SOLD OUT' : 'BUY'}
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+        } catch (e) { console.error(e); }
+    }
+
+    // 3. BUY LOGIC
+    async function buyItem(productId, cost) {
+        const res = await fetch(`/api/products/buy?userId=${currentUserId}&productId=${productId}`, {
+            method: 'POST'
+        });
+
+        if (res.ok) {
+            // Update UI locally immediately
+            currentBalance = (currentBalance - cost).toFixed(2);
+            localStorage.setItem('vending_balance', currentBalance); // Save new balance
+            document.getElementById('balance').innerText = currentBalance;
+            loadProducts(); // Refresh stock
+        } else {
+            if(res.status === 402) {
+                document.getElementById('errorModal').style.display = 'flex';
+            } else {
+                alert("System Error!");
+            }
+        }
+    }
+
+    loadProducts();
+</script>
+
+</body>
+</html>
